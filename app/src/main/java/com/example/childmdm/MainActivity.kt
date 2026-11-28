@@ -5,7 +5,9 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.net.Uri
 import android.os.Bundle
+import android.text.InputType
 import android.view.Gravity
+import android.view.View
 import android.widget.*
 import androidx.appcompat.app.AppCompatActivity
 import com.google.firebase.auth.FirebaseAuth
@@ -23,11 +25,11 @@ class MainActivity : AppCompatActivity() {
         dbRef = FirebaseDatabase.getInstance().getReference("child_device")
 
         val scroll = ScrollView(this).apply { setBackgroundColor(Color.parseColor("#121212")) }
-        val layout = LinearLayout(this).apply {
+        val mainLayout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(40, 50, 40, 50)
         }
-        scroll.addView(layout)
+        scroll.addView(mainLayout)
         setContentView(scroll)
 
         val title = TextView(this).apply {
@@ -38,16 +40,49 @@ class MainActivity : AppCompatActivity() {
             gravity = Gravity.CENTER
             setPadding(0, 0, 0, 30)
         }
-        layout.addView(title)
+        mainLayout.addView(title)
+
+        // --- LOGIN BOX ---
+        val loginLayout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val emailInput = EditText(this).apply {
+            setText("bhaveshpakhar786@gmail.com")
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.parseColor("#2C2C2C"))
+            setPadding(30, 30, 30, 30)
+        }
+        val passInput = EditText(this).apply {
+            hint = "तुमचा Firebase Password टाका"
+            setHintTextColor(Color.GRAY)
+            setTextColor(Color.WHITE)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            setBackgroundColor(Color.parseColor("#2C2C2C"))
+            setPadding(30, 30, 30, 30)
+        }
+        val btnLogin = Button(this).apply {
+            text = "Login करा"
+            setBackgroundColor(Color.parseColor("#2196F3"))
+            setTextColor(Color.WHITE)
+        }
+        loginLayout.addView(emailInput)
+        loginLayout.addView(passInput)
+        loginLayout.addView(btnLogin)
+        mainLayout.addView(loginLayout)
+
+        // --- DASHBOARD BOX ---
+        val dashLayout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+        }
+        mainLayout.addView(dashLayout)
 
         val statusText = TextView(this).apply {
-            text = "डेटा जोडला जात आहे..."
+            text = "माहिती लोड होत आहे..."
             textSize = 15f
             setTextColor(Color.WHITE)
             setBackgroundColor(Color.parseColor("#1E1E1E"))
             setPadding(30, 30, 30, 30)
         }
-        layout.addView(statusText)
+        dashLayout.addView(statusText)
 
         var currentLat = 0.0
         var currentLng = 0.0
@@ -59,13 +94,12 @@ class MainActivity : AppCompatActivity() {
         }
         btnMap.setOnClickListener {
             if (currentLat != 0.0) {
-                val uri = Uri.parse("https://google.com")
-                startActivity(Intent(Intent.ACTION_VIEW, uri))
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://google.com")))
             } else {
                 Toast.makeText(this, "लोकेशन अजून आलेले नाही", Toast.LENGTH_SHORT).show()
             }
         }
-        layout.addView(btnMap)
+        dashLayout.addView(btnMap)
 
         val btnLock = Button(this).apply {
             text = "🔒 LOCK PHONE NOW (फोन लॉक करा)"
@@ -76,7 +110,7 @@ class MainActivity : AppCompatActivity() {
             dbRef.child("lock_screen").setValue(true)
             Toast.makeText(this, "फोन लॉक कमांड पाठवली!", Toast.LENGTH_SHORT).show()
         }
-        layout.addView(btnLock)
+        dashLayout.addView(btnLock)
 
         val btnRing = Button(this).apply {
             text = "🔔 RING LOUDLY (सायरन वाजवा)"
@@ -87,7 +121,7 @@ class MainActivity : AppCompatActivity() {
             dbRef.child("ring_phone").setValue(true)
             Toast.makeText(this, "सायरन कमांड पाठवली!", Toast.LENGTH_SHORT).show()
         }
-        layout.addView(btnRing)
+        dashLayout.addView(btnRing)
 
         val appsText = TextView(this).apply {
             text = "\n📊 App Usage व इन्स्टॉल अ‍ॅप्स लोड होत आहेत..."
@@ -95,10 +129,12 @@ class MainActivity : AppCompatActivity() {
             setTextColor(Color.LTGRAY)
             setPadding(10, 30, 10, 20)
         }
-        layout.addView(appsText)
+        dashLayout.addView(appsText)
 
-        // ऑटो-लॉगिन करून डेटा ऐकणे
-        val startListener = {
+        val showDashboard = {
+            loginLayout.visibility = View.GONE
+            dashLayout.visibility = View.VISIBLE
+
             dbRef.addValueEventListener(object : ValueEventListener {
                 override fun onDataChange(snap: DataSnapshot) {
                     val lastSeen = snap.child("last_seen").getValue(String::class.java) ?: "--"
@@ -135,15 +171,23 @@ class MainActivity : AppCompatActivity() {
             })
         }
 
-        // Anonymous किंवा तुमचा Email/Password वापरून लॉगिन
         if (auth.currentUser != null) {
-            startListener()
-        } else {
-            // टीप: इथे तुमचा Firebase पासवर्ड टाका
-            auth.signInWithEmailAndPassword("bhaveshpakhar786@gmail.com", "तुमचा_FIREBASE_पासवर्ड_टाका")
-                .addOnSuccessListener { startListener() }
+            showDashboard()
+        }
+
+        btnLogin.setOnClickListener {
+            val email = emailInput.text.toString().trim()
+            val pass = passInput.text.toString()
+            if (pass.isEmpty()) {
+                Toast.makeText(this, "कृपया पासवर्ड टाका", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            btnLogin.text = "Logging in..."
+            auth.signInWithEmailAndPassword(email, pass)
+                .addOnSuccessListener { showDashboard() }
                 .addOnFailureListener {
-                    statusText.text = "Login Error: ${it.message}"
+                    btnLogin.text = "Login करा"
+                    Toast.makeText(this, "Error: ${it.message}", Toast.LENGTH_LONG).show()
                 }
         }
     }
