@@ -63,9 +63,16 @@ class MainActivity : AppCompatActivity() {
             setBackgroundColor(Color.parseColor("#2196F3"))
             setTextColor(Color.WHITE)
         }
+        val btnForgot = Button(this).apply {
+            text = "Forgot Password? (पासवर्ड विसरलात?)"
+            setBackgroundColor(Color.TRANSPARENT)
+            setTextColor(Color.parseColor("#4FC3F7"))
+        }
+
         loginLayout.addView(emailInput)
         loginLayout.addView(passInput)
         loginLayout.addView(btnLogin)
+        loginLayout.addView(btnForgot)
         mainLayout.addView(loginLayout)
 
         // --- DASHBOARD BOX ---
@@ -108,7 +115,7 @@ class MainActivity : AppCompatActivity() {
         }
         btnLock.setOnClickListener {
             dbRef.child("lock_screen").setValue(true)
-            Toast.makeText(this, "फोन लॉक कमांड पाठवली!", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "🔒 फोन लॉक कमांड पाठवली!", Toast.LENGTH_SHORT).show()
         }
         dashLayout.addView(btnLock)
 
@@ -119,7 +126,7 @@ class MainActivity : AppCompatActivity() {
         }
         btnRing.setOnClickListener {
             dbRef.child("ring_phone").setValue(true)
-            Toast.makeText(this, "सायरन कमांड पाठवली!", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "🔔 सायरन कमांड पाठवली!", Toast.LENGTH_SHORT).show()
         }
         dashLayout.addView(btnRing)
 
@@ -130,6 +137,18 @@ class MainActivity : AppCompatActivity() {
             setPadding(10, 30, 10, 20)
         }
         dashLayout.addView(appsText)
+
+        val btnLogout = Button(this).apply {
+            text = "Logout"
+            setBackgroundColor(Color.parseColor("#333333"))
+            setTextColor(Color.LTGRAY)
+        }
+        btnLogout.setOnClickListener {
+            auth.signOut()
+            dashLayout.visibility = View.GONE
+            loginLayout.visibility = View.VISIBLE
+        }
+        dashLayout.addView(btnLogout)
 
         val showDashboard = {
             loginLayout.visibility = View.GONE
@@ -142,12 +161,14 @@ class MainActivity : AppCompatActivity() {
                     val charging = snap.child("charging").getValue(Boolean::class.java) ?: false
                     val network = snap.child("network").getValue(String::class.java) ?: "--"
                     val sound = snap.child("sound_mode").getValue(String::class.java) ?: "--"
+                    val isLocked = snap.child("lock_screen").getValue(Boolean::class.java) ?: false
 
                     currentLat = snap.child("location/lat").getValue(Double::class.java) ?: 0.0
                     currentLng = snap.child("location/lng").getValue(Double::class.java) ?: 0.0
 
                     statusText.text = """
                         🕒 शेवटचे ऑनलाईन: $lastSeen
+                        🔒 स्क्रीन लॉक कमांड: ${if (isLocked) "पाठवली आहे ⏳" else "सज्ज (Ready) ✅"}
                         🔋 बॅटरी: $battery% ${if (charging) "(चार्जिंग चालू ⚡)" else ""}
                         🌐 इंटरनेट: $network
                         🔊 साउंड मोड: $sound
@@ -187,6 +208,22 @@ class MainActivity : AppCompatActivity() {
                 .addOnSuccessListener { showDashboard() }
                 .addOnFailureListener {
                     btnLogin.text = "Login करा"
+                    Toast.makeText(this, "Error: ${it.message}", Toast.LENGTH_LONG).show()
+                }
+        }
+
+        // Forgot Password बटण
+        btnForgot.setOnClickListener {
+            val email = emailInput.text.toString().trim()
+            if (email.isEmpty()) {
+                Toast.makeText(this, "कृपया वरच्या बॉक्समध्ये Email टाका", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            auth.sendPasswordResetEmail(email)
+                .addOnSuccessListener {
+                    Toast.makeText(this, "✅ पासवर्ड बदलण्याची लिंक तुमच्या Email वर पाठवली आहे!", Toast.LENGTH_LONG).show()
+                }
+                .addOnFailureListener {
                     Toast.makeText(this, "Error: ${it.message}", Toast.LENGTH_LONG).show()
                 }
         }
