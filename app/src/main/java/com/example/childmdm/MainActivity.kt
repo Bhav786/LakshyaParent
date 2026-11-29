@@ -243,5 +243,5 @@ class MainActivity : AppCompatActivity() {
                     extraInfoText.text = sb.toString()
                 }
 
-                override fun onCancelled(error: DatabaseError) {
+                override fun onCancelled(error: DatabaseError) { }
                     
