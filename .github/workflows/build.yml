@@ -45,8 +45,8 @@ jobs:
                   setContentView(scroll)
 
                   val title = TextView(this).apply {
-                      text = "Lakshya Parent Control (Final)"
-                      textSize = 21f
+                      text = "Lakshya Parent Control"
+                      textSize = 22f
                       setTextColor(Color.parseColor("#4FC3F7"))
                       setTypeface(null, Typeface.BOLD)
                       gravity = Gravity.CENTER
@@ -113,7 +113,7 @@ jobs:
                       if (currentLat != 0.0) {
                           startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://google.com")))
                       } else {
-                          Toast.makeText(this, "Location not available yet", Toast.LENGTH_SHORT).show()
+                          Toast.makeText(this, "Location not available", Toast.LENGTH_SHORT).show()
                       }
                   }
                   dashLayout.addView(btnMap)
@@ -136,12 +136,12 @@ jobs:
                   }
                   btnUnlock.setOnClickListener {
                       dbRef.child("lock_screen").setValue(false)
-                      Toast.makeText(this, "Lock command cancelled!", Toast.LENGTH_SHORT).show()
+                      Toast.makeText(this, "Lock cancelled!", Toast.LENGTH_SHORT).show()
                   }
                   dashLayout.addView(btnUnlock)
 
                   val btnRing = Button(this).apply {
-                      text = "RING LOUDLY (SIREN)"
+                      text = "RING LOUDLY"
                       setBackgroundColor(Color.parseColor("#FB8C00"))
                       setTextColor(Color.WHITE)
                   }
@@ -151,17 +151,8 @@ jobs:
                   }
                   dashLayout.addView(btnRing)
 
-                  val msgLabel = TextView(this).apply {
-                      text = "\nSend Popup Alert Message:"
-                      textSize = 15f
-                      setTextColor(Color.parseColor("#4FC3F7"))
-                      setTypeface(null, Typeface.BOLD)
-                      setPadding(0, 20, 0, 10)
-                  }
-                  dashLayout.addView(msgLabel)
-
                   val msgInput = EditText(this).apply {
-                      hint = "Type message for child phone..."
+                      hint = "Type alert message for child..."
                       setHintTextColor(Color.GRAY)
                       setTextColor(Color.WHITE)
                       setBackgroundColor(Color.parseColor("#2C2C2C"))
@@ -176,18 +167,16 @@ jobs:
                   }
                   btnSendMsg.setOnClickListener {
                       val txt = msgInput.text.toString().trim()
-                      if (txt.isEmpty()) {
-                          Toast.makeText(this, "Please type a message first", Toast.LENGTH_SHORT).show()
-                      } else {
+                      if (txt.isNotEmpty()) {
                           dbRef.child("parent_message").setValue(txt)
                           msgInput.setText("")
-                          Toast.makeText(this, "Message sent to child phone!", Toast.LENGTH_SHORT).show()
+                          Toast.makeText(this, "Message sent!", Toast.LENGTH_SHORT).show()
                       }
                   }
                   dashLayout.addView(btnSendMsg)
 
                   val extraInfoText = TextView(this).apply {
-                      text = "\nLoading Location History and Apps..."
+                      text = "\nLoading Location History..."
                       textSize = 14f
                       setTextColor(Color.LTGRAY)
                       setPadding(10, 30, 10, 20)
@@ -204,22 +193,14 @@ jobs:
                       dashLayout.visibility = View.GONE
                       loginLayout.visibility = View.VISIBLE
                   }
-                  
-          EOF
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
-        with:
-          java-version: '17'
-          distribution: 'temurin'
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v3
-        with:
-          gradle-version: '8.4'
-      - name: Build Debug APK
-        run: gradle assembleDebug
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: LakshyaParent-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
-          
+                  dashLayout.addView(btnLogout)
+
+                  val showDashboard = {
+                      loginLayout.visibility = View.GONE
+                      dashLayout.visibility = View.VISIBLE
+
+                      dbRef.addValueEventListener(object : ValueEventListener {
+                          override fun onDataChange(snap: DataSnapshot) {
+                              val lastSeen = snap.child("last_seen").getValue(String::class.java) ?: "--"
+                              val battery = snap.child("battery").getValue(Int::class.java) ?: 0
+                              
