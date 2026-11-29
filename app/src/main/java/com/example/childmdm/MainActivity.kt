@@ -82,7 +82,12 @@ class MainActivity : AppCompatActivity() {
         val histBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = card("#161B22"); setPadding(24, 24, 24, 24) }
         val appsTv = TextView(this).apply { setTextColor(Color.LTGRAY); textSize = 13f; background = card("#161B22"); setPadding(24, 24, 24, 24) }
 
-        val openMap = { mLat: Double, mLng: Double ->
+                val openMap = { mLat: Double, mLng: Double ->
+            val mapIntent = Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=$mLat,$mLng(Child)"))
+            mapIntent.setPackage("com.google.android.apps.maps")
+            startActivity(mapIntent)
+                }
+                
             val geoUri = Uri.parse("geo:$mLat,$mLng?q=$mLat,$mLng")
             val intent = Intent(Intent.ACTION_VIEW, geoUri)
             if (intent.resolveActivity(packageManager) != null) startActivity(intent)
