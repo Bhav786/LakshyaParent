@@ -5,202 +5,81 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Generate Clean Files Automatically
+      - name: Generate Clean Files
         run: |
           mkdir -p app/src/main/java/com/example/childmdm
           echo "PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0idXRmLTgiPz4KPG1hbmlmZXN0IHhtbG5zOmFuZHJvaWQ9Imh0dHA6Ly9zY2hlbWFzLmFuZHJvaWQuY29tL2Fway9yZXMvYW5kcm9pZCI+CiAgICA8dXNlcy1wZXJtaXNzaW9uIGFuZHJvaWQ6bmFtZT0iYW5kcm9pZC5wZXJtaXNzaW9uLklOVEVSTkVUIiAvPgogICAgPGFwcGxpY2F0aW9uIGFuZHJvaWQ6YWxsb3dCYWNrdXA9InRydWUiIGFuZHJvaWQ6bGFiZWw9Ikxha3NoeWEgUGFyZW50IiBhbmRyb2lkOnRoZW1lPSJAc3R5bGUvVGhlbWUuQXBwQ29tcGF0Lk5vQWN0aW9uQmFyIj4KICAgICAgICA8YWN0aXZpdHkgYW5kcm9pZDpuYW1lPSIuTWFpbkFjdGl2aXR5IiBhbmRyb2lkOmV4cG9ydGVkPSJ0cnVlIj4KICAgICAgICAgICAgPGludGVudC1maWx0ZXI+CiAgICAgICAgICAgICAgICA8YWN0aW9uIGFuZHJvaWQ6bmFtZT0iYW5kcm9pZC5pbnRlbnQuYWN0aW9uLk1BSU4iIC8+CiAgICAgICAgICAgICAgICA8Y2F0ZWdvcnkgYW5kcm9pZDpuYW1lPSJhbmRyb2lkLmludGVudC5jYXRlZ29yeS5MQVVOQ0hFUiIgLz4KICAgICAgICAgICAgPC9pbnRlbnQtZmlsdGVyPgogICAgICAgIDwvYWN0aXZpdHk+CiAgICA8L2FwcGxpY2F0aW9uPgo8L21hbmlmZXN0Pgo=" | base64 -d > app/src/main/AndroidManifest.xml
           cat << 'EOF' > app/src/main/java/com/example/childmdm/MainActivity.kt
           package com.example.childmdm
-
           import android.content.Intent
           import android.graphics.Color
-          import android.graphics.Typeface
           import android.net.Uri
           import android.os.Bundle
           import android.text.InputType
-          import android.view.Gravity
           import android.view.View
           import android.widget.*
           import androidx.appcompat.app.AppCompatActivity
           import com.google.firebase.auth.FirebaseAuth
           import com.google.firebase.database.*
-
           class MainActivity : AppCompatActivity() {
-
-              private lateinit var auth: FirebaseAuth
-              private lateinit var dbRef: DatabaseReference
-
               override fun onCreate(savedInstanceState: Bundle?) {
                   super.onCreate(savedInstanceState)
-
-                  auth = FirebaseAuth.getInstance()
-                  dbRef = FirebaseDatabase.getInstance().getReference("child_device")
-
+                  val auth = FirebaseAuth.getInstance()
+                  val db = FirebaseDatabase.getInstance().getReference("child_device")
                   val scroll = ScrollView(this).apply { setBackgroundColor(Color.parseColor("#121212")) }
-                  val mainLayout = LinearLayout(this).apply {
-                      orientation = LinearLayout.VERTICAL
-                      setPadding(40, 50, 40, 50)
+                  val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(40, 40, 40, 40) }
+                  scroll.addView(box); setContentView(scroll)
+                  val loginBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                  val email = EditText(this).apply { setText("bhaveshpakhar786@gmail.com"); setTextColor(Color.WHITE) }
+                  val pass = EditText(this).apply { hint = "Password"; setHintTextColor(Color.GRAY); setTextColor(Color.WHITE); inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD }
+                  val btnIn = Button(this).apply { text = "Login" }
+                  val btnForgot = Button(this).apply { text = "Forgot Password?" }
+                  loginBox.addView(email); loginBox.addView(pass); loginBox.addView(btnIn); loginBox.addView(btnForgot); box.addView(loginBox)
+                  val dash = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
+                  box.addView(dash)
+                  val info = TextView(this).apply { text = "Loading..."; setTextColor(Color.WHITE); textSize = 15f; setPadding(20, 20, 20, 20) }
+                  dash.addView(info)
+                  var lat = 0.0; var lng = 0.0
+                  val bMap = Button(this).apply { text = "Open Google Maps" }.apply { setOnClickListener { if (lat != 0.0) startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://google.com"))) } }
+                  val bLock = Button(this).apply { text = "LOCK PHONE" }.apply { setOnClickListener { db.child("lock_screen").setValue(true); Toast.makeText(context, "Locked!", Toast.LENGTH_SHORT).show() } }
+                  val bUnlock = Button(this).apply { text = "CANCEL LOCK" }.apply { setOnClickListener { db.child("lock_screen").setValue(false); Toast.makeText(context, "Unlocked!", Toast.LENGTH_SHORT).show() } }
+                  val bRing = Button(this).apply { text = "RING SIREN" }.apply { setOnClickListener { db.child("ring_phone").setValue(true); Toast.makeText(context, "Ringing!", Toast.LENGTH_SHORT).show() } }
+                  val msgEt = EditText(this).apply { hint = "Send alert message..."; setHintTextColor(Color.GRAY); setTextColor(Color.WHITE) }
+                  val bMsg = Button(this).apply { text = "SEND MESSAGE" }.apply { setOnClickListener { val t = msgEt.text.toString().trim(); if (t.isNotEmpty()) { db.child("parent_message").setValue(t); msgEt.setText(""); Toast.makeText(context, "Sent!", Toast.LENGTH_SHORT).show() } } }
+                  val hist = TextView(this).apply { text = ""; setTextColor(Color.LTGRAY); textSize = 13f; setPadding(10, 20, 10, 20) }
+                  dash.addView(bMap); dash.addView(bLock); dash.addView(bUnlock); dash.addView(bRing); dash.addView(msgEt); dash.addView(bMsg); dash.addView(hist)
+                  val start = {
+                      loginBox.visibility = View.GONE; dash.visibility = View.VISIBLE
+                      db.addValueEventListener(object : ValueEventListener {
+                          override fun onDataChange(s: DataSnapshot) {
+                              lat = s.child("location/lat").getValue(Double::class.java) ?: 0.0
+                              lng = s.child("location/lng").getValue(Double::class.java) ?: 0.0
+                              info.text = "Last Seen: ${s.child("last_seen").value ?: "--"}\nBattery: ${s.child("battery").value ?: 0}%\nNetwork: ${s.child("network").value ?: "--"}\nSound: ${s.child("sound_mode").value ?: "--"}\nLocation: ${if (lat != 0.0) "Ready" else "Waiting"}"
+                              val sb = StringBuilder("\nLocation History:\n")
+                              s.child("location_history").children.forEach { sb.append("- ${it.key}: ${it.child("lat").value}, ${it.child("lng").value}\n") }
+                              sb.append("\nInstalled Apps:\n")
+                              s.child("installed_apps").children.forEach { sb.append("- ${it.value}\n") }
+                              hist.text = sb.toString()
+                          }
+                          override fun onCancelled(e: DatabaseError) {}
+                      })
                   }
-                  scroll.addView(mainLayout)
-                  setContentView(scroll)
-
-                  val title = TextView(this).apply {
-                      text = "Lakshya Parent Control"
-                      textSize = 22f
-                      setTextColor(Color.parseColor("#4FC3F7"))
-                      setTypeface(null, Typeface.BOLD)
-                      gravity = Gravity.CENTER
-                      setPadding(0, 0, 0, 30)
-                  }
-                  mainLayout.addView(title)
-
-                  val loginLayout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-                  val emailInput = EditText(this).apply {
-                      setText("bhaveshpakhar786@gmail.com")
-                      setTextColor(Color.WHITE)
-                      setBackgroundColor(Color.parseColor("#2C2C2C"))
-                      setPadding(30, 30, 30, 30)
-                  }
-                  val passInput = EditText(this).apply {
-                      hint = "Enter Firebase Password"
-                      setHintTextColor(Color.GRAY)
-                      setTextColor(Color.WHITE)
-                      inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-                      setBackgroundColor(Color.parseColor("#2C2C2C"))
-                      setPadding(30, 30, 30, 30)
-                  }
-                  val btnLogin = Button(this).apply {
-                      text = "Login"
-                      setBackgroundColor(Color.parseColor("#2196F3"))
-                      setTextColor(Color.WHITE)
-                  }
-                  val btnForgot = Button(this).apply {
-                      text = "Forgot Password?"
-                      setBackgroundColor(Color.TRANSPARENT)
-                      setTextColor(Color.parseColor("#4FC3F7"))
-                  }
-
-                  loginLayout.addView(emailInput)
-                  loginLayout.addView(passInput)
-                  loginLayout.addView(btnLogin)
-                  loginLayout.addView(btnForgot)
-                  mainLayout.addView(loginLayout)
-
-                  val dashLayout = LinearLayout(this).apply {
-                      orientation = LinearLayout.VERTICAL
-                      visibility = View.GONE
-                  }
-                  mainLayout.addView(dashLayout)
-
-                  val statusText = TextView(this).apply {
-                      text = "Loading device data..."
-                      textSize = 15f
-                      setTextColor(Color.WHITE)
-                      setBackgroundColor(Color.parseColor("#1E1E1E"))
-                      setPadding(30, 30, 30, 30)
-                  }
-                  dashLayout.addView(statusText)
-
-                  var currentLat = 0.0
-                  var currentLng = 0.0
-
-                  val btnMap = Button(this).apply {
-                      text = "Open Location in Google Maps"
-                      setBackgroundColor(Color.parseColor("#2196F3"))
-                      setTextColor(Color.WHITE)
-                  }
-                  btnMap.setOnClickListener {
-                      if (currentLat != 0.0) {
-                          startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://google.com")))
-                      } else {
-                          Toast.makeText(this, "Location not available", Toast.LENGTH_SHORT).show()
-                      }
-                  }
-                  dashLayout.addView(btnMap)
-
-                  val btnLock = Button(this).apply {
-                      text = "LOCK PHONE NOW"
-                      setBackgroundColor(Color.parseColor("#E53935"))
-                      setTextColor(Color.WHITE)
-                  }
-                  btnLock.setOnClickListener {
-                      dbRef.child("lock_screen").setValue(true)
-                      Toast.makeText(this, "Lock command sent!", Toast.LENGTH_SHORT).show()
-                  }
-                  dashLayout.addView(btnLock)
-
-                  val btnUnlock = Button(this).apply {
-                      text = "CANCEL LOCK"
-                      setBackgroundColor(Color.parseColor("#43A047"))
-                      setTextColor(Color.WHITE)
-                  }
-                  btnUnlock.setOnClickListener {
-                      dbRef.child("lock_screen").setValue(false)
-                      Toast.makeText(this, "Lock cancelled!", Toast.LENGTH_SHORT).show()
-                  }
-                  dashLayout.addView(btnUnlock)
-
-                  val btnRing = Button(this).apply {
-                      text = "RING LOUDLY"
-                      setBackgroundColor(Color.parseColor("#FB8C00"))
-                      setTextColor(Color.WHITE)
-                  }
-                  btnRing.setOnClickListener {
-                      dbRef.child("ring_phone").setValue(true)
-                      Toast.makeText(this, "Ring command sent!", Toast.LENGTH_SHORT).show()
-                  }
-                  dashLayout.addView(btnRing)
-
-                  val msgInput = EditText(this).apply {
-                      hint = "Type alert message for child..."
-                      setHintTextColor(Color.GRAY)
-                      setTextColor(Color.WHITE)
-                      setBackgroundColor(Color.parseColor("#2C2C2C"))
-                      setPadding(30, 30, 30, 30)
-                  }
-                  dashLayout.addView(msgInput)
-
-                  val btnSendMsg = Button(this).apply {
-                      text = "SEND MESSAGE ALERT"
-                      setBackgroundColor(Color.parseColor("#8E24AA"))
-                      setTextColor(Color.WHITE)
-                  }
-                  btnSendMsg.setOnClickListener {
-                      val txt = msgInput.text.toString().trim()
-                      if (txt.isNotEmpty()) {
-                          dbRef.child("parent_message").setValue(txt)
-                          msgInput.setText("")
-                          Toast.makeText(this, "Message sent!", Toast.LENGTH_SHORT).show()
-                      }
-                  }
-                  dashLayout.addView(btnSendMsg)
-
-                  val extraInfoText = TextView(this).apply {
-                      text = "\nLoading Location History..."
-                      textSize = 14f
-                      setTextColor(Color.LTGRAY)
-                      setPadding(10, 30, 10, 20)
-                  }
-                  dashLayout.addView(extraInfoText)
-
-                  val btnLogout = Button(this).apply {
-                      text = "Logout"
-                      setBackgroundColor(Color.parseColor("#333333"))
-                      setTextColor(Color.LTGRAY)
-                  }
-                  btnLogout.setOnClickListener {
-                      auth.signOut()
-                      dashLayout.visibility = View.GONE
-                      loginLayout.visibility = View.VISIBLE
-                  }
-                  dashLayout.addView(btnLogout)
-
-                  val showDashboard = {
-                      loginLayout.visibility = View.GONE
-                      dashLayout.visibility = View.VISIBLE
-
-                      dbRef.addValueEventListener(object : ValueEventListener {
-                          override fun onDataChange(snap: DataSnapshot) {
-                              val lastSeen = snap.child("last_seen").getValue(String::class.java) ?: "--"
-                              val battery = snap.child("battery").getValue(Int::class.java) ?: 0
-                              
+                  if (auth.currentUser != null) start()
+                  btnIn.setOnClickListener { auth.signInWithEmailAndPassword(email.text.toString().trim(), pass.text.toString()).addOnSuccessListener { start() }.addOnFailureListener { Toast.makeText(this, "Error: ${it.message}", Toast.LENGTH_LONG).show() } }
+                  btnForgot.setOnClickListener { auth.sendPasswordResetEmail(email.text.toString().trim()).addOnSuccessListener { Toast.makeText(this, "Reset link sent!", Toast.LENGTH_LONG).show() } }
+              }
+          }
+          EOF
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+      - uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: '8.4'
+      - run: gradle assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LakshyaParent-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
+          
