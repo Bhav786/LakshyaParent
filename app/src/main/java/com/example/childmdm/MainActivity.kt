@@ -1,13 +1,13 @@
 package com.example.childmdm
 
-import android.content.Intent
-import android.graphics.Color
-import android.graphics.Typeface
+import android.content.*
+import android.graphics.*
+import android.graphics.drawable.GradientDrawable
+import android.location.Location
 import android.net.Uri
 import android.os.Bundle
 import android.text.InputType
-import android.view.Gravity
-import android.view.View
+import android.view.*
 import android.widget.*
 import androidx.appcompat.app.AppCompatActivity
 import com.google.firebase.auth.FirebaseAuth
@@ -15,240 +15,134 @@ import com.google.firebase.database.*
 
 class MainActivity : AppCompatActivity() {
 
-    private lateinit var auth: FirebaseAuth
-    private lateinit var dbRef: DatabaseReference
+    private fun card(c: String, r: Float = 24f) = GradientDrawable().apply {
+        setColor(Color.parseColor(c))
+        cornerRadius = r
+    }
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
+    private fun btn(t: String, c: String, f: () -> Unit) = Button(this).apply {
+        text = t
+        background = card(c, 18f)
+        setTextColor(Color.WHITE)
+        setTypeface(null, Typeface.BOLD)
+        setPadding(20, 26, 20, 26)
+        layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 10, 0, 10) }
+        setOnClickListener { f() }
+    }
 
-        auth = FirebaseAuth.getInstance()
-        dbRef = FirebaseDatabase.getInstance().getReference("child_device")
+    override fun onCreate(b: Bundle?) {
+        super.onCreate(b)
+        val auth = FirebaseAuth.getInstance()
+        val db = FirebaseDatabase.getInstance().getReference("child_device")
+        val prefs = getSharedPreferences("LP", 0)
 
-        val scroll = ScrollView(this).apply { setBackgroundColor(Color.parseColor("#121212")) }
-        val mainLayout = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(40, 50, 40, 50)
-        }
-        scroll.addView(mainLayout)
-        setContentView(scroll)
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(36, 44, 36, 50) }
+        setContentView(ScrollView(this).apply { setBackgroundColor(Color.parseColor("#0D1117")); addView(root) })
 
-        val title = TextView(this).apply {
-            text = "Lakshya Parent Control (Final)"
+        root.addView(TextView(this).apply {
+            text = "LAKSHYA PARENT PRO"
             textSize = 21f
-            setTextColor(Color.parseColor("#4FC3F7"))
+            setTextColor(Color.parseColor("#58A6FF"))
             setTypeface(null, Typeface.BOLD)
             gravity = Gravity.CENTER
-            setPadding(0, 0, 0, 30)
-        }
-        mainLayout.addView(title)
+            setPadding(0, 0, 0, 20)
+        })
 
-        // --- LOGIN BOX ---
-        val loginLayout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val emailInput = EditText(this).apply {
-            setText("bhaveshpakhar786@gmail.com")
-            setTextColor(Color.WHITE)
-            setBackgroundColor(Color.parseColor("#2C2C2C"))
-            setPadding(30, 30, 30, 30)
-        }
-        val passInput = EditText(this).apply {
-            hint = "तुमचा Firebase Password टाका"
-            setHintTextColor(Color.GRAY)
-            setTextColor(Color.WHITE)
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-            setBackgroundColor(Color.parseColor("#2C2C2C"))
-            setPadding(30, 30, 30, 30)
-        }
-        val btnLogin = Button(this).apply {
-            text = "Login करा"
-            setBackgroundColor(Color.parseColor("#2196F3"))
-            setTextColor(Color.WHITE)
-        }
-        val btnForgot = Button(this).apply {
-            text = "Forgot Password? (पासवर्ड विसरलात?)"
-            setBackgroundColor(Color.TRANSPARENT)
-            setTextColor(Color.parseColor("#4FC3F7"))
-        }
+        val loginBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = card("#161B22"); setPadding(30, 30, 30, 30) }
+        val em = EditText(this).apply { setText("bhaveshpakhar786@gmail.com"); setTextColor(Color.WHITE) }
+        val pw = EditText(this).apply { hint = "Password"; setHintTextColor(Color.GRAY); setTextColor(Color.WHITE); inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD }
 
-        loginLayout.addView(emailInput)
-        loginLayout.addView(passInput)
-        loginLayout.addView(btnLogin)
-        loginLayout.addView(btnForgot)
-        mainLayout.addView(loginLayout)
+        val dash = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
+        val alertTv = TextView(this).apply { setTextColor(Color.WHITE); setTypeface(null, Typeface.BOLD); gravity = Gravity.CENTER; background = card("#DA3633", 18f); setPadding(20, 20, 20, 20); visibility = View.GONE }
+        val statTv = TextView(this).apply { text = "Connecting..."; textSize = 15f; setTextColor(Color.WHITE); background = card("#161B22"); setPadding(28, 28, 28, 28) }
+        var lat = 0.0
+        var lng = 0.0
 
-        // --- DASHBOARD BOX ---
-        val dashLayout = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            visibility = View.GONE
-        }
-        mainLayout.addView(dashLayout)
+        val msgEt = EditText(this).apply { hint = "Type alert message..."; setHintTextColor(Color.GRAY); setTextColor(Color.WHITE) }
+        val histBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = card("#161B22"); setPadding(24, 24, 24, 24) }
+        val appsTv = TextView(this).apply { setTextColor(Color.LTGRAY); textSize = 13f; background = card("#161B22"); setPadding(24, 24, 24, 24) }
 
-        val statusText = TextView(this).apply {
-            text = "माहिती लोड होत आहे..."
-            textSize = 15f
-            setTextColor(Color.WHITE)
-            setBackgroundColor(Color.parseColor("#1E1E1E"))
-            setPadding(30, 30, 30, 30)
-        }
-        dashLayout.addView(statusText)
-
-        var currentLat = 0.0
-        var currentLng = 0.0
-
-        val btnMap = Button(this).apply {
-            text = "📍 Google Maps वर आत्ताचे लोकेशन पहा"
-            setBackgroundColor(Color.parseColor("#2196F3"))
-            setTextColor(Color.WHITE)
-        }
-        btnMap.setOnClickListener {
-            if (currentLat != 0.0) {
-                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://google.com")))
-            } else {
-                Toast.makeText(this, "लोकेशन अजून आलेले नाही", Toast.LENGTH_SHORT).show()
+        dash.addView(alertTv)
+        dash.addView(statTv)
+        dash.addView(btn("OPEN LIVE GOOGLE MAPS", "#1F6FEB") { if (lat != 0.0) startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://google.com"))) })
+        dash.addView(btn("SET CURRENT PLACE AS SAFE ZONE", "#238636") {
+            if (lat != 0.0) {
+                prefs.edit().putFloat("slat", lat.toFloat()).putFloat("slng", lng.toFloat()).apply()
+                Toast.makeText(this, "Safe Zone Saved!", Toast.LENGTH_SHORT).show()
             }
-        }
-        dashLayout.addView(btnMap)
+        })
+        dash.addView(btn("LOCK PHONE NOW", "#DA3633") { db.child("lock_screen").setValue(true); Toast.makeText(this, "Lock Sent!", Toast.LENGTH_SHORT).show() })
+        dash.addView(btn("CANCEL / RESET LOCK", "#2EA043") { db.child("lock_screen").setValue(false); Toast.makeText(this, "Lock Reset!", Toast.LENGTH_SHORT).show() })
+        dash.addView(btn("RING LOUD SIREN", "#D29922") { db.child("ring_phone").setValue(true); Toast.makeText(this, "Ringing!", Toast.LENGTH_SHORT).show() })
+        dash.addView(msgEt)
+        dash.addView(btn("SEND POPUP MESSAGE", "#8957E5") {
+            val t = msgEt.text.toString().trim()
+            if (t.isNotEmpty()) { db.child("parent_message").setValue(t); msgEt.setText(""); Toast.makeText(this, "Sent!", Toast.LENGTH_SHORT).show() }
+        })
+        dash.addView(btn("QUICK ALERT: CALL ME NOW", "#30363D") {
+            db.child("parent_message").setValue("Urgent: Please call home immediately!")
+            Toast.makeText(this, "Call Alert Sent!", Toast.LENGTH_SHORT).show()
+        })
+        dash.addView(TextView(this).apply { text = "\nLOCATION TIMELINE (TAP TO OPEN MAP)"; setTextColor(Color.parseColor("#58A6FF")); setTypeface(null, Typeface.BOLD) })
+        dash.addView(histBox)
+        dash.addView(TextView(this).apply { text = "\nINSTALLED APPS"; setTextColor(Color.parseColor("#58A6FF")); setTypeface(null, Typeface.BOLD) })
+        dash.addView(appsTv)
+        dash.addView(btn("LOGOUT", "#21262D") { auth.signOut(); dash.visibility = View.GONE; loginBox.visibility = View.VISIBLE })
 
-        val btnLock = Button(this).apply {
-            text = "🔒 LOCK PHONE NOW (फोन लॉक करा)"
-            setBackgroundColor(Color.parseColor("#E53935"))
-            setTextColor(Color.WHITE)
-        }
-        btnLock.setOnClickListener {
-            dbRef.child("lock_screen").setValue(true)
-            Toast.makeText(this, "🔒 फोन लॉक कमांड पाठवली!", Toast.LENGTH_SHORT).show()
-        }
-        dashLayout.addView(btnLock)
+        val startDash = {
+            loginBox.visibility = View.GONE
+            dash.visibility = View.VISIBLE
+            db.addValueEventListener(object : ValueEventListener {
+                override fun onDataChange(s: DataSnapshot) {
+                    val bat = s.child("battery").getValue(Int::class.java) ?: 0
+                    lat = s.child("location/lat").getValue(Double::class.java) ?: 0.0
+                    lng = s.child("location/lng").getValue(Double::class.java) ?: 0.0
 
-        val btnUnlock = Button(this).apply {
-            text = "🔓 CANCEL LOCK (लॉक कमांड रद्द करा)"
-            setBackgroundColor(Color.parseColor("#43A047"))
-            setTextColor(Color.WHITE)
-        }
-        btnUnlock.setOnClickListener {
-            dbRef.child("lock_screen").setValue(false)
-            Toast.makeText(this, "🔓 लॉक कमांड रद्द केली!", Toast.LENGTH_SHORT).show()
-        }
-        dashLayout.addView(btnUnlock)
+                    val alerts = mutableListOf<String>()
+                    if (bat in 1..15) alerts.add("LOW BATTERY ($bat%)")
+                    val slat = prefs.getFloat("slat", 0f).toDouble()
+                    val slng = prefs.getFloat("slng", 0f).toDouble()
+                    if (slat != 0.0 && lat != 0.0) {
+                        val r = FloatArray(1)
+                        Location.distanceBetween(slat, slng, lat, lng, r)
+                        if (r > 500) alerts.add("OUTSIDE SAFE ZONE (${r.toInt()}m away!)")
+                    }
+                    alertTv.visibility = if (alerts.isNotEmpty()) { alertTv.text = alerts.joinToString("\n"); View.VISIBLE } else View.GONE
 
-        val btnRing = Button(this).apply {
-            text = "🔔 RING LOUDLY (सायरन वाजवा)"
-            setBackgroundColor(Color.parseColor("#FB8C00"))
-            setTextColor(Color.WHITE)
-        }
-        btnRing.setOnClickListener {
-            dbRef.child("ring_phone").setValue(true)
-            Toast.makeText(this, "🔔 सायरन कमांड पाठवली!", Toast.LENGTH_SHORT).show()
-        }
-        dashLayout.addView(btnRing)
+                    statTv.text = "Last Online: ${s.child("last_seen").value ?: "--"}\nBattery: $bat% ${if (s.child("charging").value == true) "(Charging)" else ""}\nNetwork: ${s.child("network").value ?: "--"}\nSound: ${s.child("sound_mode").value ?: "--"}\nLock: ${if (s.child("lock_screen").value == true) "Pending" else "Ready"}\nGPS: ${if (lat != 0.0) "Active" else "Waiting"}"
 
-        // --- SEND MESSAGE TO CHILD SCREEN ---
-        val msgLabel = TextView(this).apply {
-            text = "\n📩 मुलाच्या स्क्रीनवर तात्काळ मेसेज पाठवा:"
-            textSize = 15f
-            setTextColor(Color.parseColor("#4FC3F7"))
-            setTypeface(null, Typeface.BOLD)
-            setPadding(0, 20, 0, 10)
-        }
-        dashLayout.addView(msgLabel)
-
-        val msgInput = EditText(this).apply {
-            hint = "उदा. फोन उचल किंवा अभ्यासाला बस..."
-            setHintTextColor(Color.GRAY)
-            setTextColor(Color.WHITE)
-            setBackgroundColor(Color.parseColor("#2C2C2C"))
-            setPadding(30, 30, 30, 30)
-        }
-        dashLayout.addView(msgInput)
-
-        val btnSendMsg = Button(this).apply {
-            text = "📤 मेसेज पाठवा (Send Alert)"
-            setBackgroundColor(Color.parseColor("#8E24AA"))
-            setTextColor(Color.WHITE)
-        }
-        btnSendMsg.setOnClickListener {
-            val txt = msgInput.text.toString().trim()
-            if (txt.isEmpty()) {
-                Toast.makeText(this, "आधी मेसेज टाईप करा", Toast.LENGTH_SHORT).show()
-            } else {
-                dbRef.child("parent_message").setValue(txt)
-                msgInput.setText("")
-                Toast.makeText(this, "✅ मेसेज मुलाच्या फोनवर पाठवला आहे!", Toast.LENGTH_SHORT).show()
-            }
-        }
-        dashLayout.addView(btnSendMsg)
-
-        // --- LOCATION HISTORY & APPS ---
-        val extraInfoText = TextView(this).apply {
-            text = "\n📍 लोकेशन हिस्ट्री व अ‍ॅप्स लोड होत आहेत..."
-            textSize = 14f
-            setTextColor(Color.LTGRAY)
-            setPadding(10, 30, 10, 20)
-        }
-        dashLayout.addView(extraInfoText)
-
-        val btnLogout = Button(this).apply {
-            text = "Logout"
-            setBackgroundColor(Color.parseColor("#333333"))
-            setTextColor(Color.LTGRAY)
-        }
-        btnLogout.setOnClickListener {
-            auth.signOut()
-            dashLayout.visibility = View.GONE
-            loginLayout.visibility = View.VISIBLE
-        }
-        dashLayout.addView(btnLogout)
-
-        val showDashboard = {
-            loginLayout.visibility = View.GONE
-            dashLayout.visibility = View.VISIBLE
-
-            dbRef.addValueEventListener(object : ValueEventListener {
-                override fun onDataChange(snap: DataSnapshot) {
-                    val lastSeen = snap.child("last_seen").getValue(String::class.java) ?: "--"
-                    val battery = snap.child("battery").getValue(Int::class.java) ?: 0
-                    val charging = snap.child("charging").getValue(Boolean::class.java) ?: false
-                    val network = snap.child("network").getValue(String::class.java) ?: "--"
-                    val sound = snap.child("sound_mode").getValue(String::class.java) ?: "--"
-                    val isLocked = snap.child("lock_screen").getValue(Boolean::class.java) ?: false
-
-                    currentLat = snap.child("location/lat").getValue(Double::class.java) ?: 0.0
-                    currentLng = snap.child("location/lng").getValue(Double::class.java) ?: 0.0
-
-                    val lowBatWarn = if (battery in 1..15) " ⚠️ (कमी बॅटरी!)" else ""
-
-                    statusText.text = """
-                        🕒 शेवटचे ऑनलाईन: $lastSeen
-                        🔒 स्क्रीन लॉक: ${if (isLocked) "लॉक कमांड सक्रिय ⏳" else "सज्ज (Ready) ✅"}
-                        🔋 बॅटरी: $battery% $lowBatWarn ${if (charging) "(चार्जिंग चालू ⚡)" else ""}
-                        🌐 इंटरनेट: $network
-                        🔊 साउंड मोड: $sound
-                        📍 लोकेशन: ${if (currentLat != 0.0) "उपलब्ध आहे ✅" else "प्रतीक्षा..."}
-                    """.trimIndent()
-
-                    val sb = StringBuilder("\n🕒 आजची लोकेशन हिस्ट्री (वेळेनुसार):\n")
-                    if (snap.child("location_history").exists()) {
-                        for (child in snap.child("location_history").children) {
-                            val hLat = child.child("lat").getValue(Double::class.java) ?: 0.0
-                            val hLng = child.child("lng").getValue(Double::class.java) ?: 0.0
-                            sb.append("• ${child.key} वाजता -> $hLat, $hLng\n")
-                        }
-                    } else {
-                        sb.append("• अजून हिस्ट्री जमा झालेली नाही\n")
-                            btnForgot.setOnClickListener {
-            val email = emailInput.text.toString().trim()
-            if (email.isEmpty()) {
-                Toast.makeText(this, "कृपया वरच्या बॉक्समध्ये Email टाका", Toast.LENGTH_SHORT).show()
-                return@setOnClickListener
-            }
-            auth.sendPasswordResetEmail(email)
-                .addOnSuccessListener {
-                    Toast.makeText(this, "✅ पासवर्ड बदलण्याची लिंक तुमच्या Email वर पाठवली आहे!", Toast.LENGTH_LONG).show()
+                    histBox.removeAllViews()
+                    s.child("location_history").children.forEach { c ->
+                        val hLat = c.child("lat").getValue(Double::class.java) ?: 0.0
+                        val hLng = c.child("lng").getValue(Double::class.java) ?: 0.0
+                        histBox.addView(TextView(this@MainActivity).apply {
+                            text = "Time ${c.key} -> Tap to View Map"
+                            setTextColor(Color.parseColor("#58A6FF"))
+                            setPadding(6, 12, 6, 12)
+                            setOnClickListener { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://google.com"))) }
+                        })
+                    }
+                    appsTv.text = s.child("installed_apps").children.mapNotNull { it.value?.toString() }.joinToString(" | ")
                 }
-                .addOnFailureListener {
-                    Toast.makeText(this, "Error: ${it.message}", Toast.LENGTH_LONG).show()
-                }
+                override fun onCancelled(e: DatabaseError) {}
+            })
         }
+
+        if (auth.currentUser != null) startDash()
+
+        loginBox.addView(em)
+        loginBox.addView(pw)
+        loginBox.addView(btn("LOGIN", "#1F6FEB") {
+            auth.signInWithEmailAndPassword(em.text.toString().trim(), pw.text.toString())
+                .addOnSuccessListener { startDash() }
+                .addOnFailureListener { Toast.makeText(this, "Error: ${it.message}", Toast.LENGTH_LONG).show() }
+        })
+        loginBox.addView(btn("Forgot Password?", "#21262D") {
+            auth.sendPasswordResetEmail(em.text.toString().trim())
+                .addOnSuccessListener { Toast.makeText(this, "Reset email sent!", Toast.LENGTH_LONG).show() }
+        })
+
+        root.addView(loginBox)
+        root.addView(dash)
     }
-                }
-                
-                    
+}
