@@ -105,7 +105,7 @@ class MainActivity : AppCompatActivity() {
                     if (slat != 0.0 && lat != 0.0) {
                         val r = FloatArray(1)
                         Location.distanceBetween(slat, slng, lat, lng, r)
-                        if (r > 500) alerts.add("OUTSIDE SAFE ZONE (${r.toInt()}m away!)")
+                        if (r[0] > 500) alerts.add("OUTSIDE SAFE ZONE (${r.toInt()}m away!)")
                     }
                     alertTv.visibility = if (alerts.isNotEmpty()) { alertTv.text = alerts.joinToString("\n"); View.VISIBLE } else View.GONE
 
