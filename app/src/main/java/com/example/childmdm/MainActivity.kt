@@ -56,20 +56,12 @@ class MainActivity : AppCompatActivity() {
         val pw = EditText(this).apply { hint = "Password"; setHintTextColor(Color.GRAY); setTextColor(Color.WHITE); inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD }
 
         val dash = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
-
-        // Auto-Generated Device Tabs Bar
         val tabScroll = HorizontalScrollView(this).apply { setPadding(0, 8, 0, 16) }
         val tabBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         tabScroll.addView(tabBar)
         dash.addView(tabScroll)
 
-        val selectedTitle = TextView(this).apply {
-            text = "Selecting Device..."
-            textSize = 16f
-            setTextColor(Color.parseColor("#79C0FF"))
-            setTypeface(null, Typeface.BOLD)
-            setPadding(8, 8, 8, 12)
-        }
+        val selectedTitle = TextView(this).apply { text = "Selecting Device..."; textSize = 16f; setTextColor(Color.parseColor("#79C0FF")); setTypeface(null, Typeface.BOLD); setPadding(8, 8, 8, 12) }
         dash.addView(selectedTitle)
 
         val alertTv = TextView(this).apply { setTextColor(Color.WHITE); setTypeface(null, Typeface.BOLD); gravity = Gravity.CENTER; background = card("#DA3633", 18f); setPadding(20, 20, 20, 20); visibility = View.GONE }
@@ -82,16 +74,14 @@ class MainActivity : AppCompatActivity() {
         val histBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = card("#161B22"); setPadding(24, 24, 24, 24) }
         val appsTv = TextView(this).apply { setTextColor(Color.LTGRAY); textSize = 13f; background = card("#161B22"); setPadding(24, 24, 24, 24) }
 
-                val openMap = { mLat: Double, mLng: Double ->
-            val mapIntent = Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=$mLat,$mLng(Child)"))
-            mapIntent.setPackage("com.google.android.apps.maps")
-            startActivity(mapIntent)
-                }
-                
-            val geoUri = Uri.parse("geo:$mLat,$mLng?q=$mLat,$mLng")
-            val intent = Intent(Intent.ACTION_VIEW, geoUri)
-            if (intent.resolveActivity(packageManager) != null) startActivity(intent)
-            else startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://google.com")))
+        val openMap = { mLat: Double, mLng: Double ->
+            try {
+                val mapIntent = Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=$mLat,$mLng(Child)"))
+                mapIntent.setPackage("com.google.android.apps.maps")
+                startActivity(mapIntent)
+            } catch (e: Exception) {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:$mLat,$mLng")))
+            }
         }
 
         dash.addView(alertTv)
@@ -174,44 +164,6 @@ class MainActivity : AppCompatActivity() {
                     }
                     rootSnap.child("devices").children.forEach { d ->
                         val name = d.child("device_name").getValue(String::class.java) ?: d.key ?: "Device"
-                        
                         devList.add("devices/${d.key}" to name)
                     }
-                    tabBar.removeAllViews()
-                    devList.forEach { (path, label) ->
-                        val tabBtn = Button(this@MainActivity).apply {
-                            text = label
-                            background = card(if (path == currentDevPath) "#1F6FEB" else "#21262D", 16f)
-                            setTextColor(Color.WHITE)
-                            setPadding(28, 16, 28, 16)
-                            layoutParams = LinearLayout.LayoutParams(-2, -2).apply { setMargins(0, 0, 14, 0) }
-                            setOnClickListener { selectDevice(path, label) }
-                        }
-                        tabBar.addView(tabBtn)
-                    }
-                    if (devList.isNotEmpty() && (activeListener == null || devList.none { it.first == currentDevPath })) {
-                        selectDevice(devList.first().first, devList.first().second)
-                    }
-                }
-                override fun onCancelled(e: DatabaseError) {}
-            })
-        }
-
-        if (auth.currentUser != null) startDash()
-
-        loginBox.addView(em)
-        loginBox.addView(pw)
-        loginBox.addView(btn("LOGIN", "#1F6FEB") {
-            auth.signInWithEmailAndPassword(em.text.toString().trim(), pw.text.toString())
-                .addOnSuccessListener { startDash() }
-                .addOnFailureListener { Toast.makeText(this, "Error: ${it.message}", Toast.LENGTH_LONG).show() }
-        })
-        loginBox.addView(btn("Forgot Password?", "#21262D") {
-            auth.sendPasswordResetEmail(em.text.toString().trim())
-                .addOnSuccessListener { Toast.makeText(this, "Reset email sent!", Toast.LENGTH_LONG).show() }
-        })
-
-        root.addView(loginBox)
-        root.addView(dash)
-    }
-}
+                    
