@@ -244,4 +244,5 @@ class MainActivity : AppCompatActivity() {
                 }
 
                 override fun onCancelled(error: DatabaseError) { }
+            }
                     
