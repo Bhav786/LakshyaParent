@@ -170,3 +170,43 @@ class MainActivity : AppCompatActivity() {
                     rootSnap.child("devices").children.forEach { d ->
                         val name = d.child("device_name").getValue(String::class.java) ?: d.key ?: "Device"
                         
+                        devList.add("devices/${d.key}" to name)
+                    }
+                    tabBar.removeAllViews()
+                    devList.forEach { (path, label) ->
+                        val tabBtn = Button(this@MainActivity).apply {
+                            text = label
+                            background = card(if (path == currentDevPath) "#1F6FEB" else "#21262D", 16f)
+                            setTextColor(Color.WHITE)
+                            setPadding(28, 16, 28, 16)
+                            layoutParams = LinearLayout.LayoutParams(-2, -2).apply { setMargins(0, 0, 14, 0) }
+                            setOnClickListener { selectDevice(path, label) }
+                        }
+                        tabBar.addView(tabBtn)
+                    }
+                    if (devList.isNotEmpty() && (activeListener == null || devList.none { it.first == currentDevPath })) {
+                        selectDevice(devList.first().first, devList.first().second)
+                    }
+                }
+                override fun onCancelled(e: DatabaseError) {}
+            })
+        }
+
+        if (auth.currentUser != null) startDash()
+
+        loginBox.addView(em)
+        loginBox.addView(pw)
+        loginBox.addView(btn("LOGIN", "#1F6FEB") {
+            auth.signInWithEmailAndPassword(em.text.toString().trim(), pw.text.toString())
+                .addOnSuccessListener { startDash() }
+                .addOnFailureListener { Toast.makeText(this, "Error: ${it.message}", Toast.LENGTH_LONG).show() }
+        })
+        loginBox.addView(btn("Forgot Password?", "#21262D") {
+            auth.sendPasswordResetEmail(em.text.toString().trim())
+                .addOnSuccessListener { Toast.makeText(this, "Reset email sent!", Toast.LENGTH_LONG).show() }
+        })
+
+        root.addView(loginBox)
+        root.addView(dash)
+    }
+}
