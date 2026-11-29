@@ -33,8 +33,8 @@ class MainActivity : AppCompatActivity() {
         setContentView(scroll)
 
         val title = TextView(this).apply {
-            text = "Lakshya Parent Control"
-            textSize = 22f
+            text = "Lakshya Parent Control (Final)"
+            textSize = 21f
             setTextColor(Color.parseColor("#4FC3F7"))
             setTypeface(null, Typeface.BOLD)
             gravity = Gravity.CENTER
@@ -95,7 +95,7 @@ class MainActivity : AppCompatActivity() {
         var currentLng = 0.0
 
         val btnMap = Button(this).apply {
-            text = "📍 Google Maps वर लोकेशन पहा"
+            text = "📍 Google Maps वर आत्ताचे लोकेशन पहा"
             setBackgroundColor(Color.parseColor("#2196F3"))
             setTextColor(Color.WHITE)
         }
@@ -119,6 +119,17 @@ class MainActivity : AppCompatActivity() {
         }
         dashLayout.addView(btnLock)
 
+        val btnUnlock = Button(this).apply {
+            text = "🔓 CANCEL LOCK (लॉक कमांड रद्द करा)"
+            setBackgroundColor(Color.parseColor("#43A047"))
+            setTextColor(Color.WHITE)
+        }
+        btnUnlock.setOnClickListener {
+            dbRef.child("lock_screen").setValue(false)
+            Toast.makeText(this, "🔓 लॉक कमांड रद्द केली!", Toast.LENGTH_SHORT).show()
+        }
+        dashLayout.addView(btnUnlock)
+
         val btnRing = Button(this).apply {
             text = "🔔 RING LOUDLY (सायरन वाजवा)"
             setBackgroundColor(Color.parseColor("#FB8C00"))
@@ -130,13 +141,50 @@ class MainActivity : AppCompatActivity() {
         }
         dashLayout.addView(btnRing)
 
-        val appsText = TextView(this).apply {
-            text = "\n📊 App Usage व इन्स्टॉल अ‍ॅप्स लोड होत आहेत..."
+        // --- SEND MESSAGE TO CHILD SCREEN ---
+        val msgLabel = TextView(this).apply {
+            text = "\n📩 मुलाच्या स्क्रीनवर तात्काळ मेसेज पाठवा:"
+            textSize = 15f
+            setTextColor(Color.parseColor("#4FC3F7"))
+            setTypeface(null, Typeface.BOLD)
+            setPadding(0, 20, 0, 10)
+        }
+        dashLayout.addView(msgLabel)
+
+        val msgInput = EditText(this).apply {
+            hint = "उदा. फोन उचल किंवा अभ्यासाला बस..."
+            setHintTextColor(Color.GRAY)
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.parseColor("#2C2C2C"))
+            setPadding(30, 30, 30, 30)
+        }
+        dashLayout.addView(msgInput)
+
+        val btnSendMsg = Button(this).apply {
+            text = "📤 मेसेज पाठवा (Send Alert)"
+            setBackgroundColor(Color.parseColor("#8E24AA"))
+            setTextColor(Color.WHITE)
+        }
+        btnSendMsg.setOnClickListener {
+            val txt = msgInput.text.toString().trim()
+            if (txt.isEmpty()) {
+                Toast.makeText(this, "आधी मेसेज टाईप करा", Toast.LENGTH_SHORT).show()
+            } else {
+                dbRef.child("parent_message").setValue(txt)
+                msgInput.setText("")
+                Toast.makeText(this, "✅ मेसेज मुलाच्या फोनवर पाठवला आहे!", Toast.LENGTH_SHORT).show()
+            }
+        }
+        dashLayout.addView(btnSendMsg)
+
+        // --- LOCATION HISTORY & APPS ---
+        val extraInfoText = TextView(this).apply {
+            text = "\n📍 लोकेशन हिस्ट्री व अ‍ॅप्स लोड होत आहेत..."
             textSize = 14f
             setTextColor(Color.LTGRAY)
             setPadding(10, 30, 10, 20)
         }
-        dashLayout.addView(appsText)
+        dashLayout.addView(extraInfoText)
 
         val btnLogout = Button(this).apply {
             text = "Logout"
@@ -166,66 +214,34 @@ class MainActivity : AppCompatActivity() {
                     currentLat = snap.child("location/lat").getValue(Double::class.java) ?: 0.0
                     currentLng = snap.child("location/lng").getValue(Double::class.java) ?: 0.0
 
+                    val lowBatWarn = if (battery in 1..15) " ⚠️ (कमी बॅटरी!)" else ""
+
                     statusText.text = """
                         🕒 शेवटचे ऑनलाईन: $lastSeen
-                        🔒 स्क्रीन लॉक कमांड: ${if (isLocked) "पाठवली आहे ⏳" else "सज्ज (Ready) ✅"}
-                        🔋 बॅटरी: $battery% ${if (charging) "(चार्जिंग चालू ⚡)" else ""}
+                        🔒 स्क्रीन लॉक: ${if (isLocked) "लॉक कमांड सक्रिय ⏳" else "सज्ज (Ready) ✅"}
+                        🔋 बॅटरी: $battery% $lowBatWarn ${if (charging) "(चार्जिंग चालू ⚡)" else ""}
                         🌐 इंटरनेट: $network
                         🔊 साउंड मोड: $sound
                         📍 लोकेशन: ${if (currentLat != 0.0) "उपलब्ध आहे ✅" else "प्रतीक्षा..."}
                     """.trimIndent()
 
-                    val sb = StringBuilder("\n📊 आज सर्वाधिक वापरलेले अ‍ॅप्स:\n")
-                    for (child in snap.child("app_usage").children) {
-                        sb.append("• ${child.key?.replace("_", ".")}: ${child.value}\n")
+                    val sb = StringBuilder("\n🕒 आजची लोकेशन हिस्ट्री (वेळेनुसार):\n")
+                    if (snap.child("location_history").exists()) {
+                        for (child in snap.child("location_history").children) {
+                            val hLat = child.child("lat").getValue(Double::class.java) ?: 0.0
+                            val hLng = child.child("lng").getValue(Double::class.java) ?: 0.0
+                            sb.append("• ${child.key} वाजता -> $hLat, $hLng\n")
+                        }
+                    } else {
+                        sb.append("• अजून हिस्ट्री जमा झालेली नाही\n")
                     }
-                    sb.append("\n📱 इन्स्टॉल केलेले अ‍ॅप्स:\n")
+
+                    sb.append("\n📱 फोनमधील इन्स्टॉल अ‍ॅप्स:\n")
                     for (child in snap.child("installed_apps").children) {
                         sb.append("• ${child.value}\n")
                     }
-                    appsText.text = sb.toString()
+                    extraInfoText.text = sb.toString()
                 }
 
                 override fun onCancelled(error: DatabaseError) {
-                    statusText.text = "Database Error: ${error.message}"
-                }
-            })
-        }
-
-        if (auth.currentUser != null) {
-            showDashboard()
-        }
-
-        btnLogin.setOnClickListener {
-            val email = emailInput.text.toString().trim()
-            val pass = passInput.text.toString()
-            if (pass.isEmpty()) {
-                Toast.makeText(this, "कृपया पासवर्ड टाका", Toast.LENGTH_SHORT).show()
-                return@setOnClickListener
-            }
-            btnLogin.text = "Logging in..."
-            auth.signInWithEmailAndPassword(email, pass)
-                .addOnSuccessListener { showDashboard() }
-                .addOnFailureListener {
-                    btnLogin.text = "Login करा"
-                    Toast.makeText(this, "Error: ${it.message}", Toast.LENGTH_LONG).show()
-                }
-        }
-
-        // Forgot Password बटण
-        btnForgot.setOnClickListener {
-            val email = emailInput.text.toString().trim()
-            if (email.isEmpty()) {
-                Toast.makeText(this, "कृपया वरच्या बॉक्समध्ये Email टाका", Toast.LENGTH_SHORT).show()
-                return@setOnClickListener
-            }
-            auth.sendPasswordResetEmail(email)
-                .addOnSuccessListener {
-                    Toast.makeText(this, "✅ पासवर्ड बदलण्याची लिंक तुमच्या Email वर पाठवली आहे!", Toast.LENGTH_LONG).show()
-                }
-                .addOnFailureListener {
-                    Toast.makeText(this, "Error: ${it.message}", Toast.LENGTH_LONG).show()
-                }
-        }
-    }
-}
+                    
