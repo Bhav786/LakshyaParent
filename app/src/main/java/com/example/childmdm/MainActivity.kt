@@ -234,15 +234,21 @@ class MainActivity : AppCompatActivity() {
                         }
                     } else {
                         sb.append("• अजून हिस्ट्री जमा झालेली नाही\n")
-                    }
-
-                    sb.append("\n📱 फोनमधील इन्स्टॉल अ‍ॅप्स:\n")
-                    for (child in snap.child("installed_apps").children) {
-                        sb.append("• ${child.value}\n")
-                    }
-                    extraInfoText.text = sb.toString()
-                }
-
-                override fun onCancelled(error: DatabaseError) { }
+                            btnForgot.setOnClickListener {
+            val email = emailInput.text.toString().trim()
+            if (email.isEmpty()) {
+                Toast.makeText(this, "कृपया वरच्या बॉक्समध्ये Email टाका", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
             }
+            auth.sendPasswordResetEmail(email)
+                .addOnSuccessListener {
+                    Toast.makeText(this, "✅ पासवर्ड बदलण्याची लिंक तुमच्या Email वर पाठवली आहे!", Toast.LENGTH_LONG).show()
+                }
+                .addOnFailureListener {
+                    Toast.makeText(this, "Error: ${it.message}", Toast.LENGTH_LONG).show()
+                }
+        }
+    }
+                }
+                
                     
